@@ -27,6 +27,7 @@ ORDINAL_ORDERS = {
     "PavedDrive": ["N", "P", "Y"],
 }
 NOMINAL_NONE = ["Alley", "GarageType", "MiscFeature", "MasVnrType"]   # blank means "none"
+YEAR_COLS = ["YearBuilt", "YearRemodAdd", "GarageYrBlt", "YrSold"]   # years: scale only, no skew correction
 
 
 def load_clean_data(path="train.csv"):
@@ -43,7 +44,7 @@ def build_preprocessor(X):
     """Return an unfitted ColumnTransformer. Nothing is learned until fit() is called."""
     ordinal_cols = list(ORDINAL_ORDERS)
     nominal_cols = [c for c in X.columns if X[c].dtype == "object" and c not in ordinal_cols]
-    numeric_cols = [c for c in X.columns if c not in ordinal_cols + nominal_cols]
+    numeric_cols = [c for c in X.columns if c not in ordinal_cols + nominal_cols + YEAR_COLS]
     nominal_other = [c for c in nominal_cols if c not in NOMINAL_NONE]
 
     ordinal_pipe = Pipeline([
@@ -64,10 +65,16 @@ def build_preprocessor(X):
         ("skew", PowerTransformer(method="yeo-johnson", standardize=False)),
         ("scale", StandardScaler()),
     ])
+    
+    year_pipe = Pipeline([
+        ("impute", SimpleImputer(strategy="median")),
+        ("scale", StandardScaler()),
+    ])
 
     return ColumnTransformer([
         ("ordinal", ordinal_pipe, ordinal_cols),
         ("nominal_none", nominal_none_pipe, NOMINAL_NONE),
         ("nominal_other", nominal_other_pipe, nominal_other),
         ("numeric", numeric_pipe, numeric_cols),
+        ("year", year_pipe, YEAR_COLS),
     ])
