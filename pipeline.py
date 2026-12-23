@@ -78,3 +78,21 @@ def build_preprocessor(X):
         ("numeric", numeric_pipe, numeric_cols),
         ("year", year_pipe, YEAR_COLS),
     ])
+
+def add_features(df):
+    """11 row-wise engineered features. Each uses only the same house's own columns, so nothing can leak."""
+    df = df.copy()
+    df["TotalSF"] = df["TotalBsmtSF"] + df["1stFlrSF"] + df["2ndFlrSF"]
+    df["TotalBath"] = (df["FullBath"] + 0.5 * df["HalfBath"]
+                       + df["BsmtFullBath"] + 0.5 * df["BsmtHalfBath"])
+    df["HouseAge"] = df["YrSold"] - df["YearBuilt"]
+    df["RemodAge"] = df["YrSold"] - df["YearRemodAdd"]
+    df["TotalPorchSF"] = (df["OpenPorchSF"] + df["EnclosedPorch"]
+                          + df["3SsnPorch"] + df["ScreenPorch"])
+    df["HasPool"] = (df["PoolArea"] > 0).astype(int)
+    df["HasGarage"] = (df["GarageArea"] > 0).astype(int)
+    df["HasFireplace"] = (df["Fireplaces"] > 0).astype(int)
+    df["HasBasement"] = (df["TotalBsmtSF"] > 0).astype(int)
+    df["IsRemodeled"] = (df["YearRemodAdd"] != df["YearBuilt"]).astype(int)
+    df["Qual_x_SF"] = df["OverallQual"] * df["TotalSF"]
+    return df
