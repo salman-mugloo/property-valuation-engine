@@ -72,7 +72,7 @@ def add_features(df, drop=()):
     return df.drop(columns=[c for c in drop if c in df.columns])
 
 
-def build_preprocessor(X, target_encode_neighborhood=False):
+def build_preprocessor(X, target_encode_neighborhood=False, ohe_drop=None, ohe_min_frequency=None):
     """Return an unfitted ColumnTransformer. Nothing is learned until fit() is called."""
     ordinal_cols = list(ORDINAL_ORDERS)
     nominal_cols = [c for c in X.columns if X[c].dtype == "object" and c not in ordinal_cols]
@@ -88,11 +88,13 @@ def build_preprocessor(X, target_encode_neighborhood=False):
     ])
     nominal_none_pipe = Pipeline([
         ("impute", SimpleImputer(strategy="constant", fill_value="None")),
-        ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False,
+                                 drop=ohe_drop, min_frequency=ohe_min_frequency)),
     ])
     nominal_other_pipe = Pipeline([
         ("impute", SimpleImputer(strategy="most_frequent")),
-        ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False,
+                                 drop=ohe_drop, min_frequency=ohe_min_frequency)),
     ])
     numeric_pipe = Pipeline([
         ("impute", SimpleImputer(strategy="median")),
@@ -120,12 +122,13 @@ def build_preprocessor(X, target_encode_neighborhood=False):
     return ColumnTransformer(transformers)
 
 
-def build_full_pipeline(X, drop_groups=()):
+def build_full_pipeline(X, drop_groups=(), **prep_kwargs):
     """Module 2 pipeline (unfitted): row-wise features, then preprocessing (+ neighbourhood target encoding).
     drop_groups: names from ENGINEERED_GROUPS to leave out, for the ablation."""
     drop = [c for g in drop_groups for c in ENGINEERED_GROUPS[g]]
     X_aug = add_features(X, drop=drop)               # only used to learn column names; nothing is fitted
-    prep = build_preprocessor(X_aug, target_encode_neighborhood="neighbourhood" not in drop_groups)
+    prep = build_preprocessor(X_aug, target_encode_neighborhood="neighbourhood" not in drop_groups,
+                              **prep_kwargs)
     return Pipeline([
         ("features", FunctionTransformer(add_features, kw_args={"drop": drop})),
         ("prep", prep),
