@@ -1,0 +1,7 @@
+group,drop_effect,drop_folds,drop_p,add_effect,add_folds,add_p
+area,0.0003,14,0.0788,0.0004,10,0.2429
+bath,-0.0001,7,0.4495,-0.0001,7,0.4578
+age,0.0,10,0.958,0.0001,12,0.3299
+indicators,0.0,11,0.8625,-0.0,9,0.7624
+interaction,-0.0001,4,0.4533,0.0,9,0.945
+neighbourhood,-0.0,9,0.9676,0.0,8,0.9589
