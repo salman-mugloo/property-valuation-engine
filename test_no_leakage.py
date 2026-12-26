@@ -6,7 +6,7 @@ from sklearn.linear_model import Ridge
 from sklearn.model_selection import KFold, cross_validate
 from sklearn.pipeline import Pipeline
 
-from pipeline import load_clean_data, build_preprocessor
+from pipeline import load_clean_data, build_preprocessor, add_features, build_full_pipeline
 
 pytestmark = pytest.mark.filterwarnings("ignore::RuntimeWarning")
 
@@ -84,3 +84,23 @@ def test_changing_validation_rows_changes_nothing_fitted(data):
 
     assert np.allclose(mean_clean, mean_poison)       # fitted on training rows only: unaffected
     assert not np.allclose(mean_clean, mean_leaky)    # control: a leaky fit IS affected
+    
+def test_features_are_row_wise(data):
+    """Each engineered feature depends only on its own row: computing on 100 rows equals the first 100 of all rows."""
+    X, y = data
+    assert add_features(X.iloc[:100]).equals(add_features(X).iloc[:100])
+
+
+def test_full_pipeline_fit_sees_only_training_rows(data):
+    """Same spy test, but in front of the Module 2 pipeline (features, preprocessing, target encoder)."""
+    X, y = data
+    pipe = Pipeline([("spy", FitSpy()), ("full", build_full_pipeline(X)), ("model", Ridge(alpha=10))])
+    kf = KFold(n_splits=5, shuffle=True, random_state=42)
+    FitSpy.log = []
+    cross_validate(pipe, X, y, cv=kf, scoring="neg_root_mean_squared_error")
+
+    assert len(FitSpy.log) == 5
+    for fold, (train_idx, val_idx) in enumerate(kf.split(X)):
+        seen = FitSpy.log[fold]
+        assert seen == set(X.index[train_idx])
+        assert seen.isdisjoint(set(X.index[val_idx]))
